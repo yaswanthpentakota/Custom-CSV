@@ -7,7 +7,7 @@ The reader streams rows one at a time using a state machine; the writer applies 
 
 ## Setup
 ```bash
-git clone 
+git clone https://github.com/yaswanthpentakota/Custom-CSV.git
 cd custom-csv
 python3 -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
