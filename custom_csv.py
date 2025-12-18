@@ -1,19 +1,28 @@
+from typing import List, Optional, TextIO
+
 class CustomCsvReader:
-    def __init__(self, file, delimiter=",", quotechar='"'):
+    def __init__(self, file: TextIO, delimiter: str = ",", quotechar: str = '"'):
         self._file = file
         self._delimiter = delimiter
         self._quotechar = quotechar
+        # one-character pushback buffer
+        self._pushback: Optional[str] = None
 
     def __iter__(self):
         return self
 
-    def __next__(self):
-        self._buffer = []
-        self._row = []
-        self._in_quote = False
+    def __next__(self) -> List[str]:
+        self._buffer: List[str] = []
+        self._row: List[str] = []
+        self._in_quote: bool = False
 
         while True:
-            ch = self._file.read(1)
+            # read from pushback buffer if available
+            if self._pushback is not None:
+                ch = self._pushback
+                self._pushback = None
+            else:
+                ch = self._file.read(1)
 
             # End of file
             if ch == "":
@@ -45,11 +54,41 @@ class CustomCsvReader:
                     return self._row
                 else:
                     self._buffer.append(ch)
+
     def _commit_field(self):
+        """Commit current buffer as a field into the row."""
         self._row.append("".join(self._buffer))
         self._buffer.clear()
 
-    def _pushback_char(self, ch):
-        from io import StringIO
-        remainder = self._file.read()
-        self._file = StringIO(ch + remainder)
+    def _pushback_char(self, ch: str):
+        """Store one character to be returned on the next read."""
+        self._pushback = ch
+
+
+class CustomCsvWriter:
+    def __init__(self, file: TextIO, delimiter: str = ",", quotechar: str = '"', lineterminator: str = "\n"):
+        self._file = file
+        self._delimiter = delimiter
+        self._quotechar = quotechar
+        self._lineterminator = lineterminator
+
+    def write_row(self, row: List[str]):
+        fields = [self._format_field(value) for value in row]
+        line = self._delimiter.join(fields) + self._lineterminator
+        self._file.write(line)
+
+    def write_rows(self, rows: List[List[str]]):
+        for row in rows:
+            self.write_row(row)
+
+    def _format_field(self, value) -> str:
+        s = str(value)
+        needs_quote = (
+            self._delimiter in s or
+            self._quotechar in s or
+            "\n" in s or "\r" in s
+        )
+        if needs_quote:
+            escaped = s.replace(self._quotechar, self._quotechar * 2)
+            return f'{self._quotechar}{escaped}{self._quotechar}'
+        return s
